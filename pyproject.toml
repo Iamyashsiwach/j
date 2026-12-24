@@ -1,0 +1,22 @@
+[project]
+name = "tournament-desk"
+version = "0.1.0"
+description = "Drafts rulings for archery score disputes. A judge always decides."
+requires-python = ">=3.11"
+dependencies = [
+  "anthropic[bedrock,mcp]>=2.25,<3",
+  "mcp>=2.4,<3",
+  "bedrock-agentcore>=1.30,<2",
+  "pypdf>=7,<8",
+  "starlette>=1.11,<2",
+  "uvicorn>=0.58,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
