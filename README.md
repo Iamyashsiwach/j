@@ -59,7 +59,7 @@ uv run python -m desk.rules Book_3.pdf 2026-01-27
 DESK_RULEBOOK=data/rulebook.local.json uv run python -m desk.web
 ```
 
-The importer has not been tried on the official PDF. Compare several clauses before relying on it. The
+Checked on the 2026-01-27 edition of World Archery Book 3 (150 clauses). Spot-check any other edition. The
 bundled answers only fit the demo rulebook.
 
 ## Not included yet

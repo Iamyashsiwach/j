@@ -59,6 +59,13 @@ def test_import_keeps_clause_text_over_contents_page():
     ]
 
 
+def test_import_ignores_page_headers_and_wrapped_references():
+    text = ("9.1. Appeals follow Book 2, Article\n3.12. Jury of Appeal.\nBOOK 3 \nTARGET ARCHERY \n"
+            "Version 2026  Page 2 of 9 \nCHAPTER 10 SHOOTING\n10.1. Shoot.")
+    assert rules.split_clauses(text) == [
+        {"id": "9.1", "text": "Appeals follow Book 2, Article 3.12. Jury of Appeal."}, {"id": "10.1", "text": "Shoot."}]
+
+
 def test_grading_separates_wrong_from_cautious():
     want = {"outcome": "score_stands", "clauses": ["D-5"]}
     def g(**kw): return evaluate.grade(want, {"draft": draft(**kw).model_dump()})
