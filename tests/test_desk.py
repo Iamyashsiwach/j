@@ -4,6 +4,8 @@ import re
 import sqlite3
 
 import anthropic
+import groq
+import httpx
 import httpx2
 import pytest
 from starlette.testclient import TestClient
@@ -77,6 +79,7 @@ def test_eval_explains_a_wrong_ruling(monkeypatch, tmp_path, capsys):
     async def wrong(case, book, client):
         return {"draft": draft(outcome="correct_score").model_dump(), "usage": {"input": 1, "output": 1}}
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("DESK_MODEL", "test")
     monkeypatch.setattr(agent, "draft_ruling", wrong)
     monkeypatch.chdir(tmp_path)
     assert asyncio.run(evaluate.main(["01"])) == 1
@@ -142,6 +145,45 @@ def test_agents_run_end_to_end(monkeypatch):
     assert "Calculated total 49" in results and "D-5" in results
     lead = json.loads(seen[-1]["messages"][0]["content"])
     assert [c["id"] for c in lead["clauses"]] == ["D-5"]  # the invented D-99 is dropped
+
+
+def fake_groq(seen, final, finish="stop"):
+    def handle(request):
+        body = json.loads(request.content)
+        seen.append(body)
+        tools = {t["function"]["name"] for t in body.get("tools", [])}
+        message, reason = {"role": "assistant", "content": "done"}, finish
+        if tools and len(body["messages"]) == 2:
+            # The first call asks for the other agent's tool, which must be refused.
+            asks = ([("read_scorecard", "{}"), ("search_rules", '{"query": "arrows drawn value changed"}')]
+                    if "search_rules" in tools else [("read_scorecard", "{}")])
+            message["tool_calls"] = [{"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": a}}
+                                     for i, (n, a) in enumerate(asks)]
+            reason = "tool_calls"
+        elif not tools:
+            name = body["response_format"]["json_schema"]["name"]
+            message["content"] = json.dumps({"Clauses": {"clause_ids": ["D-5"]},
+                                             "Evidence": {"evidence_ids": ["end-4"], "gaps": []}, "Draft": final}[name])
+        return httpx.Response(200, json={
+            "id": "1", "object": "chat.completion", "created": 1, "model": "test",
+            "choices": [{"index": 0, "message": message, "finish_reason": reason}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
+    return groq.AsyncGroq(api_key="test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)))
+
+
+def test_groq_runs_the_same_agents_and_checks(monkeypatch):
+    monkeypatch.setenv("DESK_MODEL", "test")
+    seen = []
+    def go(final, **kw): return asyncio.run(agent.draft_ruling(CASES["01"], BOOK, fake_groq(seen, final, **kw)))
+    result = go(draft().model_dump())
+    assert result["draft"]["outcome"] == "score_stands" and result["origin"] == "groq"
+    assert result["usage"]["calls"] == 7
+    sent = json.dumps(seen)
+    assert "There is no tool called read_scorecard" in sent and "Calculated total 49" in sent
+    assert not any(b.get("tools") and b.get("response_format") for b in seen)
+    assert go(draft(clause_quote="The archer may always change a score.").model_dump())["draft"]["outcome"] == "judge_decides"
+    with pytest.raises(agent.DraftFailed):
+        go(draft().model_dump(), finish="length")
 
 
 def test_invented_quote_is_withheld(monkeypatch):

@@ -10,6 +10,7 @@ dependencies = [
   "pypdf>=7,<8",
   "starlette>=1.11,<2",
   "uvicorn>=0.58,<1",
+  "groq>=1,<2",
 ]
 
 [dependency-groups]

@@ -1,6 +1,6 @@
 """Score the agent on the answered cases: python -m desk.evaluate [case ids]
 
-Calls Claude at least 5 times per case, so it costs money.
+Calls the model at least 5 times per case, so it can cost money.
 """
 import asyncio
 import json
@@ -35,6 +35,8 @@ async def main(ids):
     if missing:
         raise SystemExit(f"The rulebook is missing clauses the answers cite: {sorted(missing)}. Import it again.")
     client, slots = agent.make_client(), asyncio.Semaphore(3)
+    if agent.is_groq(client):
+        slots = asyncio.Semaphore(1)  # one case at a time suits the free plan
 
     async def one(case):
         async with slots:
@@ -54,10 +56,10 @@ async def main(ids):
     rows = await asyncio.gather(*map(one, chosen))
     counts = {g: sum(r["grade"] == g for r in rows) for g in ("right", "cautious", "wrong", "failed")}
     tokens = {k: sum(r["result"]["usage"][k] for r in rows if r["result"]) for k in ("input", "output")}
-    print(counts, tokens)
+    print(agent.model(), counts, tokens)
     Path("results").mkdir(exist_ok=True)
     out = Path("results") / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
-    out.write_text(json.dumps({"counts": counts, "tokens": tokens, "rows": rows}, indent=1))
+    out.write_text(json.dumps({"model": agent.model(), "counts": counts, "tokens": tokens, "rows": rows}, indent=1))
     print(f"Saved {out}")
     return 1 if counts["wrong"] or counts["failed"] else 0
 
