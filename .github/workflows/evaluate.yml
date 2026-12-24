@@ -1,11 +1,12 @@
 name: evaluate
-# Calls Claude and costs money, so it only runs when someone with write access starts it.
+# Calls a model and can cost money, so it only runs when someone with write access starts it.
 on:
   workflow_dispatch:
     inputs:
       model:
-        description: Claude model id
+        description: Groq or Claude model id
         required: true
+        default: openai/gpt-oss-120b
       cases:
         description: Case ids separated by spaces, or "all"
         required: true
@@ -16,7 +17,7 @@ concurrency: evaluate
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       DESK_RULEBOOK: data/rulebook.local.json
     steps:
@@ -30,10 +31,15 @@ jobs:
       - name: Run the cases
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DESK_MODEL: ${{ inputs.model }}
           CASES: ${{ inputs.cases }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::Add the ANTHROPIC_API_KEY repository secret first."; exit 1; fi
+          case "$DESK_MODEL" in
+            claude*) unset GROQ_API_KEY; need=ANTHROPIC_API_KEY ;;
+            *) unset ANTHROPIC_API_KEY; need=GROQ_API_KEY ;;
+          esac
+          if [ -z "${!need}" ]; then echo "::error::Add the $need repository secret first."; exit 1; fi
           if [ "$CASES" = all ]; then CASES=; fi
           set -f
           uv run python -m desk.evaluate $CASES

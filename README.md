@@ -39,6 +39,7 @@ You can browse cases and record decisions without a model. To draft rulings, set
 |---|---|
 | Amazon Bedrock (default) | AWS credentials, `AWS_REGION` (default `ap-south-1`), `DESK_MODEL` = a Claude inference profile id |
 | Claude API | `ANTHROPIC_API_KEY`, `DESK_MODEL` = a Claude model id |
+| Groq (not Claude, has a free plan) | `GROQ_API_KEY`, `DESK_MODEL` = a Groq model with strict structured outputs, such as `openai/gpt-oss-120b` |
 
 ## Measure it
 
@@ -48,8 +49,10 @@ uv run python -m desk.evaluate B01 B03 B14   # a few cases
 uv run python -m desk.evaluate            # all 30, at least 150 model calls
 ```
 
-To run it on GitHub instead, add an `ANTHROPIC_API_KEY` repository secret, then start the **evaluate** workflow from
+To run it on GitHub instead, add a `GROQ_API_KEY` or `ANTHROPIC_API_KEY` repository secret, then start the **evaluate** workflow from
 the Actions tab. It downloads Book 3 for that run only and never runs by itself.
+
+Groq's free plan covers a handful of cases a day, not all 30, and its results say nothing about Claude.
 
 Each case is graded **right**, **cautious** (handed to the judge when a ruling was possible), **wrong** or
 **failed**. Wrong is the number that matters most.

@@ -6,6 +6,10 @@ from pydantic import BaseModel
 from .cases import facts
 
 
+class DraftFailed(Exception):
+    """The model gave no usable draft. The judge should decide without one."""
+
+
 class Draft(BaseModel):
     outcome: Literal["score_stands", "correct_score", "answered", "judge_decides"]
     ruling: str

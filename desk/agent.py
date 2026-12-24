@@ -4,12 +4,14 @@ import json
 import os
 
 import anthropic
+import groq
 from anthropic.lib.tools.mcp import async_mcp_tool
 from mcp import Client
 from pydantic import BaseModel
 
+from . import groq_api
 from .cases import facts
-from .check import Draft, enforce
+from .check import Draft, DraftFailed, enforce
 from .tools import EVIDENCE_TOOLS, RULE_TOOLS, build_server
 
 UNTRUSTED = (
@@ -44,19 +46,21 @@ class Evidence(BaseModel):
     gaps: list[str]
 
 
-class DraftFailed(Exception):
-    """Claude gave no usable draft. The judge should decide without one."""
-
-
 def make_client():
     if os.environ.get("ANTHROPIC_API_KEY"):
         return anthropic.AsyncAnthropic()
+    if os.environ.get("GROQ_API_KEY"):
+        return groq_api.make_client()
     return anthropic.AsyncAnthropicBedrock(aws_region=os.environ.get("AWS_REGION", "ap-south-1"))
+
+
+def is_groq(client):
+    return isinstance(client, groq.AsyncGroq)
 
 
 def model():
     if not os.environ.get("DESK_MODEL"):
-        raise DraftFailed("Set DESK_MODEL to a Claude model id to draft rulings.")
+        raise DraftFailed("Set DESK_MODEL to a model id to draft rulings.")
     return os.environ["DESK_MODEL"]
 
 
@@ -77,6 +81,8 @@ def _count(usage, message):
 
 
 async def _read(client, server_client, tools, allowed, system, dispute, schema, usage):
+    if is_groq(client):
+        return await groq_api.read(client, model(), server_client, tools, allowed, system, dispute, schema, usage)
     runner = client.beta.messages.tool_runner(
         model=model(), max_tokens=16000, max_iterations=8, system=system,
         thread=False,  # Bedrock has no message threads, so send the full conversation everywhere
@@ -88,6 +94,17 @@ async def _read(client, server_client, tools, allowed, system, dispute, schema, 
     async for last in runner:
         _count(usage, last)
     return _finish(last, schema)
+
+
+async def _lead(client, brief, usage):
+    if is_groq(client):
+        return await groq_api.answer(client, model(), LEAD, brief, Draft, usage)
+    reply = await client.beta.messages.parse(
+        model=model(), max_tokens=16000, system=LEAD, output_config={"effort": "medium"},
+        output_format=Draft, messages=[{"role": "user", "content": brief}],
+    )
+    _count(usage, reply)
+    return _finish(reply, Draft)
 
 
 async def draft_ruling(case, book, client=None):
@@ -113,20 +130,15 @@ async def draft_ruling(case, book, client=None):
             "evidence": [f for f in facts(case) if f["id"] in evidence.evidence_ids],
             "gaps": evidence.gaps,
         }
-        reply = await client.beta.messages.parse(
-            model=model(), max_tokens=16000, system=LEAD, output_config={"effort": "medium"},
-            output_format=Draft, messages=[{"role": "user", "content": json.dumps(brief)}],
-        )
-        _count(usage, reply)
-        draft = _finish(reply, Draft)
+        draft = await _lead(client, json.dumps(brief), usage)
     except anthropic.APIConnectionError as e:
         raise DraftFailed("Could not reach Claude.") from e
     except anthropic.APIStatusError as e:
         raise DraftFailed(f"Claude returned an error ({e.status_code}): {e.message}") from e
     except ValueError as e:  # includes pydantic's ValidationError
-        raise DraftFailed("Claude's answer was not in the expected format.") from e
+        raise DraftFailed("The model's answer was not in the expected format.") from e
     safe, found_problems = enforce(draft, case, book)
     return {
         "draft": safe.model_dump(), "problems": found_problems, "usage": usage,
-        "rulebook": book["version"], "origin": "claude",
+        "rulebook": book["version"], "origin": "groq" if is_groq(client) else "claude", "model": model(),
     }
