@@ -4,7 +4,7 @@ Archery judges settle score disputes quickly, with the rulebook in one hand. Tou
 evidence, finds the clause and drafts a ruling. **The judge always decides.**
 
 > **Status:** first version. It has not been run against a live Claude model yet, so there are no accuracy
-> figures. The bundled rulebook and cases are invented and are not World Archery rules.
+> figures. The bundled demo rulebook is invented and is not World Archery rules.
 
 ## How it works
 
@@ -17,7 +17,7 @@ dispute ──┬─> rule finder         (rulebook tools only)  ──┐
 |---|---|
 | Is the information reliable? | Agents return ids. Code supplies the original text and checks every quote. |
 | Does the work get done dependably? | Separate read-only MCP tools per agent, typed outputs, and any failure falls back to the judge. |
-| Can it be trusted? | 30 answered cases, judge sign-off, and a log the app cannot edit or delete from. |
+| Can it be trusted? | 30 answered cases for World Archery Book 3, judge sign-off, and a log the app cannot edit or delete from. |
 
 Safeguards enforced in code, not only in prompts:
 - No tool can change a score.
@@ -43,12 +43,19 @@ You can browse cases and record decisions without a model. To draft rulings, set
 ## Measure it
 
 ```bash
-uv run python -m desk.evaluate 01 03 14   # a few cases
+export DESK_RULEBOOK=data/rulebook.local.json   # your imported Book 3, see below
+uv run python -m desk.evaluate B01 B03 B14   # a few cases
 uv run python -m desk.evaluate            # all 30, at least 150 model calls
 ```
 
+To run it on GitHub instead, add an `ANTHROPIC_API_KEY` repository secret, then start the **evaluate** workflow from
+the Actions tab. It downloads Book 3 for that run only and never runs by itself.
+
 Each case is graded **right**, **cautious** (handed to the judge when a ruling was possible), **wrong** or
-**failed**. Wrong is the number that matters most. The answers in `data/cases.json` need review by a judge.
+**failed**. Wrong is the number that matters most.
+
+`data/cases.book3.json` holds the 30 Book 3 cases. Each answer gives clause numbers and a short reason, and none
+has been reviewed by a judge yet. Without `DESK_RULEBOOK`, the app and eval use the demo rulebook and its own cases.
 
 ## Use a real rulebook
 
@@ -59,11 +66,11 @@ uv run python -m desk.rules Book_3.pdf 2026-01-27
 DESK_RULEBOOK=data/rulebook.local.json uv run python -m desk.web
 ```
 
-Checked on the 2026-01-27 edition of World Archery Book 3 (150 clauses). Spot-check any other edition. The
-bundled answers only fit the demo rulebook.
+Checked on the 2026-01-27 edition of World Archery Book 3 (150 clauses), which is the edition the answers are
+written for. Spot-check any other edition.
 
 ## Not included yet
 
 - **Sign-in:** the web page only answers on your own machine, and judges type their name.
 - **AWS deployment:** `agentcore_app.py` is the AgentCore Runtime entrypoint. There is no infrastructure code.
-- **Live tournament data:** cases come from `data/cases.json`.
+- **Live tournament data:** cases come from the files in `data/`.

@@ -24,10 +24,16 @@ def grade(expected, result):
 
 
 async def main(ids):
-    book, all_cases = rules.load(), cases.load()
+    book = rules.load()
+    all_cases = cases.load(book)
+    if unknown := [i for i in ids if i not in all_cases]:
+        raise SystemExit(f"No such case: {', '.join(unknown)}")
     chosen = [all_cases[i] for i in ids] if ids else list(all_cases.values())
-    if not book["demo"]:
-        raise SystemExit("The bundled answers are for the demo rulebook. Unset DESK_RULEBOOK.")
+    if not book["demo"] and book["version"] != cases.BOOK3_EDITION:
+        raise SystemExit(f"The answers are for the {cases.BOOK3_EDITION} edition of Book 3, not {book['version']}.")
+    missing = {i for c in chosen for i in c["expected"]["clauses"]} - set(book["by_id"])
+    if missing:
+        raise SystemExit(f"The rulebook is missing clauses the answers cite: {sorted(missing)}. Import it again.")
     client, slots = agent.make_client(), asyncio.Semaphore(3)
 
     async def one(case):
@@ -39,6 +45,10 @@ async def main(ids):
                 error = str(e)
         row = {"id": case["id"], "grade": grade(case["expected"], result), "expected": case["expected"], "result": result, "error": error}
         print(f"{row['grade']:9} {case['id']} {case['title']}" + (f" ({error})" if error else ""))
+        if row["grade"] in ("wrong", "cautious"):
+            d, want = result["draft"], case["expected"]
+            print(f"          got {d['outcome']} citing {d['clause_id']}, expected {want['outcome']} citing {want['clauses']}")
+            print(f"          ruling: {d['ruling']} unsure: {d['unsure_about']}")
         return row
 
     rows = await asyncio.gather(*map(one, chosen))

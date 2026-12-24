@@ -4,7 +4,8 @@ from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from desk import agent, cases, rules
 
 app = BedrockAgentCoreApp()
-BOOK, CASES = rules.load(), cases.load()
+BOOK = rules.load()
+CASES = cases.load(BOOK)
 
 
 @app.entrypoint
