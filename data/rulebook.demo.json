@@ -1,0 +1,59 @@
+{
+ "title": "Demo rulebook (invented for this project, not World Archery rules)",
+ "version": "demo-1",
+ "demo": true,
+ "clauses": [
+  {
+   "id": "D-1",
+   "text": "An arrow scores by the position of its shaft in the target face. If the shaft touches the line between two zones, the arrow scores the higher value of the two zones."
+  },
+  {
+   "id": "D-2",
+   "text": "If the archers on a target disagree about an arrow's value, a judge decides the value before the arrows are drawn. The judge's call on an arrow's value is final."
+  },
+  {
+   "id": "D-3",
+   "text": "No arrow, target face or butt may be touched until every arrow value on that butt has been recorded."
+  },
+  {
+   "id": "D-4",
+   "text": "Before the arrows are drawn, a mistake in a recorded arrow value may be corrected if every archer on the target agrees and signs beside the correction."
+  },
+  {
+   "id": "D-5",
+   "text": "After the arrows are drawn, a recorded arrow value may not be changed unless a judge had approved the correction before the arrows were drawn."
+  },
+  {
+   "id": "D-6",
+   "text": "A mistake in adding up a total may be corrected at any time before the final results are published. Correcting a total does not change any arrow value."
+  },
+  {
+   "id": "D-7",
+   "text": "The archer and the scorer both sign the scorecard at the end of the round. By signing, the archer accepts the recorded arrow values."
+  },
+  {
+   "id": "D-8",
+   "text": "If the signed paper scorecard and the electronic record show different arrow values, the signed paper scorecard is used."
+  },
+  {
+   "id": "D-9",
+   "text": "If an archer shoots more arrows than allowed in an end, only the lowest scoring arrows up to the allowed number are counted."
+  },
+  {
+   "id": "D-10",
+   "text": "If an archer shoots an arrow after the signal to stop, the highest scoring arrow of that end is recorded as a miss."
+  },
+  {
+   "id": "D-11",
+   "text": "All arrow holes are marked when arrows are drawn. If an arrow bounces off the target and exactly one unmarked hole is found, the arrow scores the value of that hole. If there is more than one unmarked hole, a judge decides."
+  },
+  {
+   "id": "D-12",
+   "text": "An appeal against a ruling must be made in writing within ten minutes of the ruling and is decided by the jury of appeal."
+  },
+  {
+   "id": "D-13",
+   "text": "A judge's decision on facts other than an arrow's value may be appealed to the jury of appeal."
+  }
+ ]
+}

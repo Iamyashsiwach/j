@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tournament Desk</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#14181a);--card:light-dark(#fff,#1d2326);--ink:light-dark(#1b2327,#e8ecec);--soft:light-dark(#56636a,#a3b0b4);--line:light-dark(#d9dedc,#334044);--blue:light-dark(#0b6289,#6fc4ea);--gold:#f2c230;--bad:light-dark(#a92d1f,#ff9c8c)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{padding:16px 24px;border-bottom:4px solid var(--gold);background:var(--card)}h1{font-size:20px;margin:0}
+#book{color:var(--soft);font-size:14px}
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1160px;margin:auto}
+nav{padding:16px;max-height:calc(100vh - 80px);overflow:auto}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:15px;padding:8px 12px;border-radius:6px;cursor:pointer}
+nav button:hover{background:var(--card)}nav button[aria-current=true]{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+main{padding:24px}h2{margin:0 0 4px;font-size:24px;line-height:1.25}h3{font-size:16px;margin:28px 0 8px}
+.claim{color:var(--soft);margin:0}
+.fact{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.fact span:first-child{color:var(--soft);font-size:14px}.used span:first-child{color:var(--blue);font-weight:600}
+.draft{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px}
+.draft strong{font-size:18px}blockquote{margin:12px 0;padding-left:14px;border-left:3px solid var(--gold)}
+form{display:grid;gap:12px;max-width:560px}label{display:grid;gap:4px;font-size:14px}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--soft);border-radius:6px;padding:8px 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}button.act{font:inherit;padding:9px 16px;border-radius:6px;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
+button.act.main{background:var(--blue);color:light-dark(#fff,#0d1416)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}#msg{color:var(--bad);min-height:24px;margin:8px 0}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{max-height:210px;border-bottom:1px solid var(--line)}main{padding:16px}.fact{grid-template-columns:1fr;gap:0}}
+</style>
+<header><h1>Tournament Desk</h1><div id="book"></div></header>
+<div class="wrap"><nav aria-label="Disputes"></nav><main></main></div>
+<script>
+const $=s=>document.querySelector(s)
+const SOURCE={card:'Scorecard',judge:'Judge record',log:'System log',statement:'Statement'}
+const OUTCOME={score_stands:'Score stands',correct_score:'Correct the score',answered:'Rule question answered',judge_decides:'Judge decides'}
+const ACTION={accept:'accepted the draft',change:'wrote a ruling',jury:'sent it to the jury'}
+// Case text comes from people, so it is only ever added as text, never as HTML.
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+async function api(path,body){
+  const r=await fetch('/api/cases'+path,body&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+  const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+let open
+async function show(id){
+  open=id
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.id===id))
+  const c=await api('/'+id);if(open!==id)return
+  const last=c.log.filter(e=>e.type==='draft').at(-1)?.body,d=last?.draft,used=d?.evidence_ids||[]
+  const main=$('main');main.replaceChildren(el('h2',{textContent:c.title}),el('p',{className:'claim',textContent:c.dispute}))
+  main.append(el('h3',{textContent:'Evidence'}))
+  if(!c.facts.length)main.append(el('p',{className:'claim',textContent:'Nothing on file.'}))
+  for(const f of c.facts)main.append(el('div',{className:'fact'+(used.includes(f.id)?' used':'')},el('span',{textContent:SOURCE[f.source]+(used.includes(f.id)?' (cited)':'')}),el('span',{textContent:f.text})))
+  main.append(el('h3',{textContent:'Draft ruling'}))
+  const msg=el('p',{id:'msg',role:'alert'})
+  if(d){
+    const box=el('div',{className:'draft'},el('strong',{textContent:OUTCOME[d.outcome]}),el('p',{textContent:d.ruling}))
+    if(d.clause_id)box.append(el('blockquote',{textContent:`“${d.clause_quote}” (${d.clause_id}, rulebook ${last.rulebook})`}))
+    if(d.unsure_about.length)box.append(el('p',{textContent:'Unsure about'}),el('ul',{},...d.unsure_about.map(t=>el('li',{textContent:t}))))
+    main.append(box)
+  }
+  const go=el('button',{className:'act'+(d?'':' main'),textContent:d?'Draft again':'Draft a ruling'})
+  go.onclick=async()=>{go.disabled=true;go.textContent='Reading the rules and evidence…';msg.textContent=''
+    try{await api(`/${id}/draft`,{});if(open===id)show(id)}catch(e){msg.textContent=e.message;go.disabled=false;go.textContent='Try again'}}
+  main.append(el('p',{},go))
+  const judge=el('input',{required:true,maxLength:100,value:sessionStorage.judge||''}),ruling=el('textarea',{rows:3,maxLength:1000})
+  const act=(action,text,main)=>el('button',{type:'button',className:'act'+(main?' main':''),textContent:text,onclick:async()=>{
+    msg.textContent='';sessionStorage.judge=judge.value
+    try{await api(`/${id}/decision`,{action,judge:judge.value,ruling:ruling.value});show(id)}catch(e){msg.textContent=e.message}}})
+  const row=el('div',{className:'row'})
+  if(d&&d.outcome!=='judge_decides')row.append(act('accept','Accept draft',true))
+  row.append(act('change','Record my ruling',!row.children.length),act('jury','Send to jury'))
+  main.append(el('h3',{textContent:"Judge's decision"}),el('form',{onsubmit:e=>e.preventDefault()},el('label',{},'Judge',judge),el('label',{},'Your ruling, or the reason for sending it to the jury',ruling),row),msg)
+  const done=c.log.filter(e=>e.type==='decision')
+  if(done.length)main.append(el('h3',{textContent:'Decision log'}),...done.map(e=>el('div',{className:'fact'},el('span',{textContent:new Date(e.at).toLocaleString()}),el('span',{textContent:`${e.body.judge} ${ACTION[e.body.action]}: ${e.body.ruling}`}))))
+}
+api('').then(({rulebook,cases})=>{
+  $('#book').textContent=rulebook.title
+  $('nav').append(...cases.map(c=>{const b=el('button',{textContent:c.title,onclick:()=>show(c.id)});b.dataset.id=c.id;return b}))
+  show(cases[0].id)}).catch(e=>$('main').textContent=e.message)
+</script>
+</html>

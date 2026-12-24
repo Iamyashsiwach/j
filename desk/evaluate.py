@@ -1,0 +1,56 @@
+"""Score the agent on the answered cases: python -m desk.evaluate [case ids]
+
+Calls Claude at least 5 times per case, so it costs money.
+"""
+import asyncio
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import agent, cases, rules
+
+
+def grade(expected, result):
+    """right, cautious (handed over a case it could settle), wrong (ruled incorrectly) or failed."""
+    if result is None:
+        return "failed"
+    draft = result["draft"]
+    if draft["outcome"] == expected["outcome"]:
+        if draft["outcome"] == "judge_decides" or draft["clause_id"] in expected["clauses"]:
+            return "right"
+        return "wrong"
+    return "cautious" if draft["outcome"] == "judge_decides" else "wrong"
+
+
+async def main(ids):
+    book, all_cases = rules.load(), cases.load()
+    chosen = [all_cases[i] for i in ids] if ids else list(all_cases.values())
+    if not book["demo"]:
+        raise SystemExit("The bundled answers are for the demo rulebook. Unset DESK_RULEBOOK.")
+    client, slots = agent.make_client(), asyncio.Semaphore(3)
+
+    async def one(case):
+        async with slots:
+            result, error = None, None
+            try:
+                result = await agent.draft_ruling(case, book, client)
+            except agent.DraftFailed as e:
+                error = str(e)
+        row = {"id": case["id"], "grade": grade(case["expected"], result), "expected": case["expected"], "result": result, "error": error}
+        print(f"{row['grade']:9} {case['id']} {case['title']}" + (f" ({error})" if error else ""))
+        return row
+
+    rows = await asyncio.gather(*map(one, chosen))
+    counts = {g: sum(r["grade"] == g for r in rows) for g in ("right", "cautious", "wrong", "failed")}
+    tokens = {k: sum(r["result"]["usage"][k] for r in rows if r["result"]) for k in ("input", "output")}
+    print(counts, tokens)
+    Path("results").mkdir(exist_ok=True)
+    out = Path("results") / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    out.write_text(json.dumps({"counts": counts, "tokens": tokens, "rows": rows}, indent=1))
+    print(f"Saved {out}")
+    return 1 if counts["wrong"] or counts["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main(sys.argv[1:])))
