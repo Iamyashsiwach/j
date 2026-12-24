@@ -24,10 +24,14 @@ def grade(expected, result):
 
 
 async def main(ids):
-    book, all_cases = rules.load(), cases.load()
+    book = rules.load()
+    all_cases = cases.load(book)
     chosen = [all_cases[i] for i in ids] if ids else list(all_cases.values())
-    if not book["demo"]:
-        raise SystemExit("The bundled answers are for the demo rulebook. Unset DESK_RULEBOOK.")
+    if not book["demo"] and book["version"] != cases.BOOK3_EDITION:
+        raise SystemExit(f"The answers are for the {cases.BOOK3_EDITION} edition of Book 3, not {book['version']}.")
+    missing = {i for c in chosen for i in c["expected"]["clauses"]} - set(book["by_id"])
+    if missing:
+        raise SystemExit(f"The rulebook is missing clauses the answers cite: {sorted(missing)}. Import it again.")
     client, slots = agent.make_client(), asyncio.Semaphore(3)
 
     async def one(case):

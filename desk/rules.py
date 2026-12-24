@@ -30,6 +30,7 @@ def search(book, query, limit=6):
 
 def split_clauses(text):
     """Split rulebook text at line-leading numbers such as 14.2.1."""
+    text = re.sub(r"(?m)^.*\.{6,}.*$", "", text)  # contents page lines
     text = re.sub(r"(?im)^\s*book \d+\s*\n[^\n]*\n\s*version [^\n]*page \d+ of \d+\s*$", "", text)
     text = re.sub(r"(?m)^\s*CHAPTER \d+[^\n]*$", "", text)
     # Join a cross-reference that wraps, such as "Article\n3.12", so it is not read as a new clause.

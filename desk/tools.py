@@ -46,4 +46,5 @@ if __name__ == "__main__":
 
     from .cases import load
 
-    build_server(load()[sys.argv[1]], rules.load()).run()
+    book = rules.load()
+    build_server(load(book)[sys.argv[1]], book).run()

@@ -11,7 +11,7 @@ from starlette.routing import Route
 from . import agent, cases, log, rules
 
 BOOK = rules.load()
-CASES = cases.load()
+CASES = cases.load(BOOK)
 
 
 def error(message, status):

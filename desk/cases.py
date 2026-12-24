@@ -4,8 +4,12 @@ import json
 from .rules import DATA
 
 
-def load():
-    return {c["id"]: c for c in json.loads((DATA / "cases.json").read_text())}
+BOOK3_EDITION = "2026-01-27"  # the edition the Book 3 answers were written against
+
+
+def load(book):
+    name = "cases.demo.json" if book["demo"] else "cases.book3.json"
+    return {c["id"]: c for c in json.loads((DATA / name).read_text())}
 
 
 def facts(case):
