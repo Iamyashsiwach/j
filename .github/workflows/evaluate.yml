@@ -1,0 +1,39 @@
+name: evaluate
+# Calls Claude and costs money, so it only runs when someone with write access starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Claude model id
+        required: true
+      cases:
+        description: Case ids separated by spaces, or "all"
+        required: true
+        default: B01 B14 B16 B21 B28
+permissions:
+  contents: read
+concurrency: evaluate
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DESK_RULEBOOK: data/rulebook.local.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Import Book 3
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/book3.pdf" "https://extranet.worldarchery.sport/documents/index.php/Rules/Rule_Book_versions/2026-01-27/EN-Book_3_-_2026-01-27_Version.pdf"
+          uv run python -m desk.rules "$RUNNER_TEMP/book3.pdf" 2026-01-27
+      - name: Run the cases
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DESK_MODEL: ${{ inputs.model }}
+          CASES: ${{ inputs.cases }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::Add the ANTHROPIC_API_KEY repository secret first."; exit 1; fi
+          if [ "$CASES" = all ]; then CASES=; fi
+          set -f
+          uv run python -m desk.evaluate $CASES

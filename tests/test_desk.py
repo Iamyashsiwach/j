@@ -73,6 +73,18 @@ def test_eval_refuses_another_edition(monkeypatch, tmp_path):
             asyncio.run(evaluate.main([]))
 
 
+def test_eval_explains_a_wrong_ruling(monkeypatch, tmp_path, capsys):
+    async def wrong(case, book, client):
+        return {"draft": draft(outcome="correct_score").model_dump(), "usage": {"input": 1, "output": 1}}
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(agent, "draft_ruling", wrong)
+    monkeypatch.chdir(tmp_path)
+    assert asyncio.run(evaluate.main(["01"])) == 1
+    assert "got correct_score citing D-5, expected score_stands" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="No such case: 99"):
+        asyncio.run(evaluate.main(["99"]))
+
+
 def test_import_keeps_clause_text_over_contents_page():
     text = "14.2 SCORING .......... 19\n14.2 Scoring\n14.2.1 Lines\n14.2 Scoring is done\nin pairs.\n14.2.1. A shaft touching the line scores higher."
     assert rules.split_clauses(text) == [

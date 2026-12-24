@@ -48,6 +48,9 @@ uv run python -m desk.evaluate B01 B03 B14   # a few cases
 uv run python -m desk.evaluate            # all 30, at least 150 model calls
 ```
 
+To run it on GitHub instead, add an `ANTHROPIC_API_KEY` repository secret, then start the **evaluate** workflow from
+the Actions tab. It downloads Book 3 for that run only and never runs by itself.
+
 Each case is graded **right**, **cautious** (handed to the judge when a ruling was possible), **wrong** or
 **failed**. Wrong is the number that matters most.
 
